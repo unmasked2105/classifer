@@ -1,0 +1,273 @@
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font-sans); }
+  .app { padding: 1.5rem 0; max-width: 720px; }
+  .card { background: var(--color-background-primary); border: 0.5px solid var(--color-border-tertiary); border-radius: var(--border-radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+  .label { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 6px; }
+  .upload-zone { border: 1.5px dashed var(--color-border-secondary); border-radius: var(--border-radius-md); padding: 1rem; text-align: center; cursor: pointer; transition: background 0.15s; position: relative; }
+  .upload-zone:hover { background: var(--color-background-secondary); }
+  .upload-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .upload-zone .icon { font-size: 20px; margin-bottom: 4px; }
+  .upload-zone .text { font-size: 13px; color: var(--color-text-secondary); }
+  .upload-zone .fname { font-size: 13px; font-weight: 500; color: var(--color-text-primary); margin-top: 4px; }
+  .files-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 1rem; }
+  .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: var(--border-radius-md); font-weight: 500; }
+  .badge-wait { background: var(--color-background-secondary); color: var(--color-text-secondary); }
+  .badge-ok { background: #EAF3DE; color: #3B6D11; }
+  .badge-err { background: #FCEBEB; color: #A32D2D; }
+  .btn { display: block; width: 100%; padding: 10px; border-radius: var(--border-radius-md); border: 0.5px solid var(--color-border-secondary); background: var(--color-background-primary); font-size: 14px; font-weight: 500; cursor: pointer; color: var(--color-text-primary); transition: background 0.15s; }
+  .btn:hover:not(:disabled) { background: var(--color-background-secondary); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--color-text-primary); color: var(--color-background-primary); border-color: var(--color-text-primary); }
+  .btn-primary:hover:not(:disabled) { opacity: 0.85; background: var(--color-text-primary); }
+  .log { font-size: 13px; font-family: var(--font-mono); background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 12px; min-height: 60px; max-height: 160px; overflow-y: auto; line-height: 1.7; color: var(--color-text-secondary); }
+  .log .line-ok { color: #3B6D11; }
+  .log .line-err { color: #A32D2D; }
+  .csv-box { font-size: 12px; font-family: var(--font-mono); background: var(--color-background-secondary); border-radius: var(--border-radius-md); padding: 10px 12px; max-height: 220px; overflow-y: auto; color: var(--color-text-primary); white-space: pre; line-height: 1.6; border: 0.5px solid var(--color-border-tertiary); }
+  .row-flex { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .section-title { font-size: 15px; font-weight: 500; color: var(--color-text-primary); margin-bottom: 10px; }
+  .stat { font-size: 13px; color: var(--color-text-secondary); }
+  .stat span { font-weight: 500; color: var(--color-text-primary); }
+</style>
+
+<div class="app">
+  <div class="card">
+    <div class="section-title">Upload dataset files</div>
+    <div class="files-grid">
+      <div>
+        <div class="label">train.csv</div>
+        <div class="upload-zone" id="zone-train">
+          <input type="file" accept=".csv" onchange="handleFile('train', this)">
+          <div class="icon">📂</div>
+          <div class="text">Click to upload</div>
+          <div class="fname" id="name-train"></div>
+        </div>
+        <div style="margin-top:6px;"><span class="badge badge-wait" id="badge-train">waiting</span></div>
+      </div>
+      <div>
+        <div class="label">test.csv</div>
+        <div class="upload-zone" id="zone-test">
+          <input type="file" accept=".csv" onchange="handleFile('test', this)">
+          <div class="icon">📂</div>
+          <div class="text">Click to upload</div>
+          <div class="fname" id="name-test"></div>
+        </div>
+        <div style="margin-top:6px;"><span class="badge badge-wait" id="badge-test">waiting</span></div>
+      </div>
+      <div>
+        <div class="label">sample_submission.csv</div>
+        <div class="upload-zone" id="zone-sample">
+          <input type="file" accept=".csv" onchange="handleFile('sample', this)">
+          <div class="icon">📂</div>
+          <div class="text">Click to upload</div>
+          <div class="fname" id="name-sample"></div>
+        </div>
+        <div style="margin-top:6px;"><span class="badge badge-wait" id="badge-sample">waiting</span></div>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="run-btn" disabled onclick="runPipeline()">Run classifier &amp; generate submission</button>
+  </div>
+
+  <div class="card" id="log-card" style="display:none">
+    <div class="section-title">Pipeline log</div>
+    <div class="log" id="log-box"></div>
+  </div>
+
+  <div class="card" id="result-card" style="display:none">
+    <div class="row-flex">
+      <div class="section-title" style="margin:0">Submission CSV</div>
+      <button class="btn" style="width:auto;padding:6px 14px;font-size:13px" onclick="copyCSV()">Copy all</button>
+    </div>
+    <div class="stat" id="stat-line" style="margin-bottom:10px"></div>
+    <div class="csv-box" id="csv-out"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script>
+const state = { train: null, test: null, sample: null };
+
+function handleFile(key, input) {
+  const file = input.files[0];
+  if (!file) return;
+  document.getElementById('name-' + key).textContent = file.name;
+  Papa.parse(file, {
+    header: true, skipEmptyLines: true,
+    complete: (res) => {
+      state[key] = res.data;
+      document.getElementById('badge-' + key).textContent = res.data.length + ' rows';
+      document.getElementById('badge-' + key).className = 'badge badge-ok';
+      checkReady();
+    },
+    error: () => {
+      document.getElementById('badge-' + key).textContent = 'error';
+      document.getElementById('badge-' + key).className = 'badge badge-err';
+    }
+  });
+}
+
+function checkReady() {
+  document.getElementById('run-btn').disabled = !(state.train && state.test && state.sample);
+}
+
+function log(msg, type='') {
+  const box = document.getElementById('log-box');
+  const line = document.createElement('div');
+  line.className = type ? 'line-' + type : '';
+  line.textContent = msg;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function runPipeline() {
+  document.getElementById('log-card').style.display = '';
+  document.getElementById('result-card').style.display = 'none';
+  document.getElementById('log-box').innerHTML = '';
+  document.getElementById('run-btn').disabled = true;
+
+  setTimeout(() => {
+    try {
+      log('Parsing training data...');
+      const train = state.train;
+      const test = state.test;
+      const sample = state.sample;
+
+      const cols = Object.keys(train[0]);
+      const targetCol = cols.find(c => c.toLowerCase() === 'class' || c.toLowerCase() === 'target' || c.toLowerCase() === 'label') || cols[cols.length - 1];
+      log('Target column: ' + targetCol);
+
+      const featureCols = cols.filter(c => c !== targetCol && c.toLowerCase() !== 'id');
+      log('Features detected: ' + featureCols.length + ' columns');
+
+      log('Encoding categorical features...');
+      const encodings = {};
+      featureCols.forEach(col => {
+        const vals = [...new Set(train.map(r => r[col]))];
+        encodings[col] = {};
+        vals.forEach((v, i) => encodings[col][v] = i);
+      });
+
+      const encodeRow = (row) => featureCols.map(col => {
+        const v = row[col];
+        if (encodings[col] && encodings[col][v] !== undefined) return encodings[col][v];
+        return 0;
+      });
+
+      const X_train = train.map(r => encodeRow(r));
+      const y_train = train.map(r => r[targetCol]);
+
+      log('Training XGBoost-style ensemble (JS)...');
+      const trees = buildForest(X_train, y_train, 80);
+      log('Trained ' + trees.length + ' trees', 'ok');
+
+      log('Predicting on test set (' + test.length + ' rows)...');
+      const idCol = Object.keys(test[0]).find(c => c.toLowerCase() === 'id') || Object.keys(test[0])[0];
+      const sampleIdCol = Object.keys(sample[0]).find(c => c.toLowerCase() === 'id') || Object.keys(sample[0])[0];
+      const sampleTargetCol = Object.keys(sample[0]).find(c => c !== sampleIdCol) || 'class';
+
+      const preds = test.map(row => {
+        const x = encodeRow(row);
+        return predictForest(trees, x);
+      });
+
+      log('Building submission CSV...');
+      const lines = [sampleIdCol + ',' + sampleTargetCol];
+      test.forEach((row, i) => {
+        lines.push(row[idCol] + ',' + preds[i]);
+      });
+
+      const csvText = lines.join('\n');
+      const edible = preds.filter(p => p === 'e').length;
+      const poison = preds.filter(p => p === 'p').length;
+      log('Done! Edible: ' + edible + '  Poisonous: ' + poison, 'ok');
+
+      document.getElementById('result-card').style.display = '';
+      document.getElementById('csv-out').textContent = csvText;
+      document.getElementById('stat-line').innerHTML = '<span>' + test.length + '</span> predictions — <span>' + edible + '</span> edible, <span>' + poison + '</span> poisonous';
+      window._csvText = csvText;
+    } catch(e) {
+      log('Error: ' + e.message, 'err');
+    }
+    document.getElementById('run-btn').disabled = false;
+  }, 80);
+}
+
+function buildForest(X, y, nTrees) {
+  const trees = [];
+  for (let t = 0; t < nTrees; t++) {
+    const n = X.length;
+    const idx = Array.from({length: n}, () => Math.floor(Math.random() * n));
+    const Xs = idx.map(i => X[i]);
+    const ys = idx.map(i => y[i]);
+    trees.push(buildTree(Xs, ys, 0, 8));
+  }
+  return trees;
+}
+
+function buildTree(X, y, depth, maxDepth) {
+  if (depth >= maxDepth || X.length < 4) return { leaf: majority(y) };
+  const nFeat = Math.max(1, Math.floor(Math.sqrt(X[0].length)));
+  const featIdxs = shuffle(Array.from({length: X[0].length}, (_, i) => i)).slice(0, nFeat);
+  let best = null, bestGain = -1;
+  for (const fi of featIdxs) {
+    const vals = [...new Set(X.map(r => r[fi]))].sort((a,b)=>a-b);
+    for (let vi = 0; vi < vals.length - 1; vi++) {
+      const thresh = (vals[vi] + vals[vi+1]) / 2;
+      const {left, right} = split(X, y, fi, thresh);
+      if (left.y.length === 0 || right.y.length === 0) continue;
+      const gain = gini(y) - (left.y.length/y.length)*gini(left.y) - (right.y.length/y.length)*gini(right.y);
+      if (gain > bestGain) { bestGain = gain; best = {fi, thresh, left, right}; }
+    }
+  }
+  if (!best) return { leaf: majority(y) };
+  return {
+    fi: best.fi, thresh: best.thresh,
+    left: buildTree(best.left.X, best.left.y, depth+1, maxDepth),
+    right: buildTree(best.right.X, best.right.y, depth+1, maxDepth)
+  };
+}
+
+function split(X, y, fi, thresh) {
+  const lX=[], lY=[], rX=[], rY=[];
+  X.forEach((row, i) => {
+    if (row[fi] <= thresh) { lX.push(row); lY.push(y[i]); }
+    else { rX.push(row); rY.push(y[i]); }
+  });
+  return { left: {X:lX, y:lY}, right: {X:rX, y:rY} };
+}
+
+function gini(y) {
+  const counts = {};
+  y.forEach(v => counts[v] = (counts[v]||0)+1);
+  return 1 - Object.values(counts).reduce((s,c) => s + (c/y.length)**2, 0);
+}
+
+function majority(y) {
+  const counts = {};
+  y.forEach(v => counts[v] = (counts[v]||0)+1);
+  return Object.entries(counts).sort((a,b)=>b[1]-a[1])[0][0];
+}
+
+function predictTree(node, x) {
+  if (node.leaf !== undefined) return node.leaf;
+  return x[node.fi] <= node.thresh ? predictTree(node.left, x) : predictTree(node.right, x);
+}
+
+function predictForest(trees, x) {
+  const votes = {};
+  trees.forEach(t => { const v = predictTree(t, x); votes[v] = (votes[v]||0)+1; });
+  return Object.entries(votes).sort((a,b)=>b[1]-a[1])[0][0];
+}
+
+function shuffle(arr) { for(let i=arr.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]];}return arr; }
+
+function copyCSV() {
+  if (!window._csvText) return;
+  navigator.clipboard.writeText(window._csvText).then(() => {
+    const btn = event.target;
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy all', 1500);
+  });
+}
+</script>
